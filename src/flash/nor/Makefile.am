@@ -89,7 +89,9 @@ NOR_DRIVERS = \
 	%D%/hpm_xpi.c \
 	%D%/ch32v30x.c \
 	%D%/ch32h417.c \
-	%D%/ch32x035.c
+	%D%/ch32v407.c \
+	%D%/ch32x035.c \
+	%D%/ch58x.c
 
 NORHEADERS = \
 	%D%/artery.h \

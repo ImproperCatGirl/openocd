@@ -7209,6 +7209,59 @@ flash bank $_FLASHNAME bl602 0x23000000 0 0 0 $_TARGETNAME bl602
 @end example
 @end deffn
 
+@deffn {Flash Driver} {ch32v407}
+Supports the internal code flash on WCH CH32V407VET, CH32V407WEU,
+CH32V407RET and CH32V407KEU devices. Use a bank size of zero to detect
+the capacity. The KEU has 480 KiB. On the other variants the active
+flash and RAM option selects 512 or 576 KiB. An explicit size in bytes
+can limit the bank to a smaller region in multiples of 4 KiB.
+
+Use one bank at address zero or at its alias, @code{0x08000000}.
+The driver erases in 4 KiB sectors and uses 32 KiB block erases where
+the requested range permits. It reports write protection from the
+controller. Programming uses 256-byte fast pages and halfword writes
+and requires a halted target. Flash bank reads and verification use
+the main flash window at @code{0x08000000}, including for a bank
+declared at address zero. Use erased flash with @command{flash fillw},
+which writes and verifies without erasing. For full pages, the driver
+stages up to 16 KiB at a time in a RAM work area and runs the fast
+programming loop on the target. If space is limited, it uses smaller
+batches or programs pages directly through the debugger. To regenerate
+the embedded loader, run @code{make -C contrib/loaders/flash/ch32v407}
+with a RISC-V GNU toolchain.
+
+Source the DDMI adapter configuration before @file{target/ch32v407.cfg}.
+That target script declares this bank and accepts a @code{FLASH_SIZE}
+override in bytes.
+
+@example
+flash bank ch32v407.flash ch32v407 0 0 0 0 ch32v407.cpu
+@end example
+@end deffn
+
+@deffn {Flash Driver} {ch58x}
+Supports the 448 KiB code flash at address zero on WCH CH584, CH585 and
+CH585C. The erase sector size is 4 KiB. Programming uses the
+@code{FLASH_EEPROM_CMD} routine from the CH585 EVT SDK in an executable
+RAM work area.
+
+The loader is built into OpenOCD. To regenerate the embedded bytes from
+the SDK's @file{libISP585.a}, run:
+
+@example
+make -C contrib/loaders/flash/ch58x \
+    ISP585=/path/to/EVT/EXAM/SRC/StdPeriphDriver/libISP585.a
+@end example
+
+Set @code{CROSS_COMPILE} if the toolchain prefix differs from
+@code{riscv-none-elf-}. The @file{target/ch58x.cfg} script configures the
+RAM work area and declares the flash bank:
+
+@example
+flash bank ch58x.flash ch58x 0 0 0 0 ch58x.cpu
+@end example
+@end deffn
+
 @deffn {Flash Driver} {cc26xx}
 All versions of the SimpleLink CC13xx and CC26xx microcontrollers from Texas
 Instruments include internal flash. The cc26xx flash driver supports both the

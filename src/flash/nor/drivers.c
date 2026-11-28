@@ -98,7 +98,9 @@ static const struct flash_driver * const flash_drivers[] = {
 	&xmc4xxx_flash,
 	&ch32_sip_flash,
 	&ch32h417_flash,
+	&ch32v407_flash,
 	&ch32x035_flash,
+	&ch58x_flash,
 };
 
 const struct flash_driver *flash_driver_find_by_name(const char *name)
