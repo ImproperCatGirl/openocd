@@ -586,6 +586,10 @@ static int dmstatus_read(struct target *target, uint32_t *dmstatus,
 
 static int increase_ac_busy_delay(struct target *target)
 {
+	/* DDMI batches do not apply scan delays. Rely on busy polling and recovery. */
+	if (riscv_dmi_backend(target) == &riscv_dmi_direct_backend)
+		return ERROR_OK;
+
 	riscv013_info_t *info = get_info(target);
 	return riscv_scan_increase_delay(&info->learned_delays,
 			RISCV_DELAY_ABSTRACT_COMMAND);
