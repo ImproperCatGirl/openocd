@@ -1847,11 +1847,8 @@ static int wait_for_idle_if_needed(struct target *target)
 
 static int reset_dm(struct target *target)
 {
-	/* TODO: This function returns an error when a DMI operation fails.
-	 * However, [3.14.2. Debug Module Control] states:
-	 * > 0 (inactive): ... Any accesses to the module may fail.
-	 *
-	 * Ignoring failures may introduce incompatibility with 0.13.
+	/* Debug 1.0 permits DMI accesses to fail while the DM is inactive.
+	 * If a reset access fails, try activation and verify that the DM responds.
 	 * See https://github.com/riscv/riscv-debug-spec/issues/1021
 	 */
 	dm013_info_t *dm = get_dm(target);
@@ -1864,33 +1861,34 @@ static int reset_dm(struct target *target)
 	 */
 	uint32_t dmcontrol;
 	int result = dm_read(target, &dmcontrol, DM_DMCONTROL);
-	if (result != ERROR_OK)
-		return result;
-
-	if (get_field32(dmcontrol, DM_DMCONTROL_DMACTIVE)) {
+	if (result != ERROR_OK) {
+		LOG_TARGET_WARNING(target, "Cannot read dmcontrol before DM reset. Trying activation.");
+	} else if (get_field32(dmcontrol, DM_DMCONTROL_DMACTIVE)) {
 		/* `dmcontrol.hartsel` is not changed. */
 		dmcontrol = (dmcontrol & DM_DMCONTROL_HARTSELLO) |
 			(dmcontrol & DM_DMCONTROL_HARTSELHI);
 		LOG_TARGET_DEBUG(target, "Initiating DM reset.");
 		result = dm_write(target, DM_DMCONTROL, dmcontrol);
-		if (result != ERROR_OK)
-			return result;
+		if (result != ERROR_OK) {
+			LOG_TARGET_WARNING(target, "Cannot write dmactive=0. Trying activation.");
+		} else {
+			int64_t then = timeval_ms() + 1000 * riscv_get_command_timeout_sec();
+			LOG_TARGET_DEBUG(target, "Waiting for the DM to acknowledge reset.");
+			do {
+				result = dm_read(target, &dmcontrol, DM_DMCONTROL);
+				if (result != ERROR_OK) {
+					LOG_TARGET_WARNING(target, "Cannot read back dmactive=0. Trying activation.");
+					break;
+				}
 
-		int64_t then = timeval_ms() + 1000 * riscv_get_command_timeout_sec();
-		LOG_TARGET_DEBUG(target, "Waiting for the DM to acknowledge reset.");
-		do {
-			result = dm_read(target, &dmcontrol, DM_DMCONTROL);
-			if (result != ERROR_OK)
-				return result;
-
-			if (timeval_ms() > then) {
-				LOG_TARGET_ERROR(target, "DM didn't acknowledge reset in %d s. "
-						"Increase the timeout with 'riscv set_command_timeout_sec'.",
-						riscv_get_command_timeout_sec());
-				return ERROR_TIMEOUT_REACHED;
-			}
-		} while (get_field32(dmcontrol, DM_DMCONTROL_DMACTIVE));
-		LOG_TARGET_DEBUG(target, "DM reset initiated.");
+				if (timeval_ms() > then) {
+					LOG_TARGET_ERROR(target, "DM didn't acknowledge reset in %d s. "
+							"Increase the timeout with 'riscv set_command_timeout_sec'.",
+							riscv_get_command_timeout_sec());
+					return ERROR_TIMEOUT_REACHED;
+				}
+			} while (get_field32(dmcontrol, DM_DMCONTROL_DMACTIVE));
+		}
 	}
 	/* TODO: Move the code above into `deactivate_dm()` function
 	 * (a logical counterpart to activate_dm()). */
@@ -1899,7 +1897,7 @@ static int reset_dm(struct target *target)
 	if (result != ERROR_OK)
 		return result;
 
-	LOG_TARGET_DEBUG(target, "DM successfully reset.");
+	LOG_TARGET_DEBUG(target, "DM active after reset sequence.");
 	dm->was_reset = true;
 	return ERROR_OK;
 }
