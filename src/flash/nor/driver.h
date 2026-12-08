@@ -322,4 +322,5 @@ extern const struct flash_driver ch32h417_flash;
 extern const struct flash_driver ch32v407_flash;
 extern const struct flash_driver ch32x035_flash;
 extern const struct flash_driver ch58x_flash;
+extern const struct flash_driver ch592_flash;
 #endif /* OPENOCD_FLASH_NOR_DRIVER_H */
